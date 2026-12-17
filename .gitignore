@@ -1,0 +1,14 @@
+# build output
+*.o
+*.a
+*.elf
+*.bin
+*.hex
+build/
+cmake-build-*/
+
+# editor and OS noise
+*.swp
+*~
+.DS_Store
+.vscode/
