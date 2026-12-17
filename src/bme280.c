@@ -176,22 +176,32 @@ static uint32_t compensate_pressure(struct bme280_dev *dev, int32_t adc_p)
 static uint32_t compensate_humidity(struct bme280_dev *dev, int32_t adc_h)
 {
     const struct bme280_calib *c = &dev->calib;
-    int32_t v;
+    uint32_t v;
+    uint32_t a;
+    uint32_t b;
+    uint32_t f;
 
-    v = dev->t_fine - 76800;
-    v = (((((adc_h << 14) - (((int32_t)c->dig_h4) << 20) -
-            (((int32_t)c->dig_h5) * v)) + ((int32_t)16384)) >> 15) *
-         (((((((v * ((int32_t)c->dig_h6)) >> 10) *
-              (((v * ((int32_t)c->dig_h3)) >> 11) + ((int32_t)32768))) >> 10) +
-            ((int32_t)2097152)) * ((int32_t)c->dig_h2) + 8192) >> 14));
-    v = v - (((((v >> 15) * (v >> 15)) >> 7) * ((int32_t)c->dig_h1)) >> 4);
-    if (v < 0) {
-        v = 0;
+    v = (uint32_t)(dev->t_fine - 76800);
+    a = (uint32_t)((int32_t)adc_h << 14) -
+        ((uint32_t)c->dig_h4 << 20) -
+        ((uint32_t)(int32_t)c->dig_h5 * v) + 16384u;
+    a >>= 15;
+
+    b = ((v * (uint32_t)(int32_t)c->dig_h6) >> 10) *
+        (((v * (uint32_t)c->dig_h3) >> 11) + 32768u);
+    b >>= 10;
+    b += 2097152u;
+
+    f = ((b * (uint32_t)(int32_t)c->dig_h2) + 8192u) >> 14;
+    v = a * f;
+    v = v - (((((v >> 15) * (v >> 15)) >> 7) *
+              (uint32_t)c->dig_h1) >> 4);
+    if (v > 419430400u) {
+        v = 419430400u;
     }
-    if (v > 419430400) {
-        v = 419430400;
-    }
-    return (uint32_t)(((uint64_t)(uint32_t)v * 1000ULL) >> 10);
+
+    /* Q10.22 fixed point to 0.001 %RH. */
+    return (uint32_t)(((uint64_t)v * 1000ULL) >> 22);
 }
 
 int bme280_read(struct bme280_dev *dev, struct bme280_reading *out)
